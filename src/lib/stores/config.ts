@@ -16,6 +16,22 @@ function deobfuscate(str: string): string {
 	}
 }
 
+// crypto.randomUUID is only available in secure contexts (HTTPS/localhost) and Chrome 92+,
+// so fall back for older WebViews or plain-HTTP LAN access
+function generateId(): string {
+	if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+		return crypto.randomUUID();
+	}
+	if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+		const bytes = crypto.getRandomValues(new Uint8Array(16));
+		bytes[6] = (bytes[6] & 0x0f) | 0x40;
+		bytes[8] = (bytes[8] & 0x3f) | 0x80;
+		const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+		return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+	}
+	return `${Date.now().toString(16)}-${Math.random().toString(16).slice(2)}`;
+}
+
 export type Environment = 'prod' | 'test' | 'custom';
 
 export interface ApiKeyEntry {
@@ -46,7 +62,7 @@ function loadConfig(): Config {
 			if (parsed.apiKey && !parsed.apiKeys) {
 				const legacyKey = deobfuscate(parsed.apiKey || '');
 				if (legacyKey) {
-					const id = crypto.randomUUID();
+					const id = generateId();
 					return {
 						apiKey: legacyKey,
 						apiKeys: [{ id, name: 'Default', key: legacyKey, environment: 'prod' }],
@@ -110,7 +126,7 @@ function createConfigStore() {
 		subscribe,
 		addApiKey: (name: string, key: string, environment: Environment = 'prod', customBaseUrl?: string) => {
 			update(config => {
-				const id = crypto.randomUUID();
+				const id = generateId();
 				const newEntry: ApiKeyEntry = { id, name, key, environment, customBaseUrl };
 				const newKeys = [...config.apiKeys, newEntry];
 				const newConfig = {
@@ -192,7 +208,7 @@ function createConfigStore() {
 			update(config => {
 				if (config.apiKeys.length === 0) {
 					// Create a new entry
-					const id = crypto.randomUUID();
+					const id = generateId();
 					const newConfig: Config = {
 						apiKey,
 						apiKeys: [{ id, name: 'Default', key: apiKey, environment: 'prod' }],
