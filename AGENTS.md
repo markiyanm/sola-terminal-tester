@@ -1,4 +1,9 @@
-# Agent Instructions
+# Sola Terminal Tester
+
+SvelteKit app for support staff to test PAX terminals through the CloudIM API
+(register devices, run transactions, check results). `npm run dev`, `npm run build`.
+There is no test script. Pages: `/` (v1), `/v2`, `/pos` (demo checkout);
+server routes in `src/routes/api/`.
 
 ## Versioning
 
